@@ -1,4 +1,4 @@
-# kbFinance — finance app by kb
+# kbFinance - finance app by kb
 
 ## Live demo
 - **App**: [kbFinance on Render](https://kbfinance-1.onrender.com/)
