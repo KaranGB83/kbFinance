@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api, LOGOUT_EVENT, tokens } from "../api/client";
+import { api, ApiError, LOGOUT_EVENT, tokens } from "../api/client";
 
 const AuthContext = createContext(null);
 
@@ -7,14 +7,24 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(tokens.hasSession());
 
-  // Restore the session on first load.
+  // Restore the session on first load. Logged-out visitors skip this entirely.
   useEffect(() => {
     if (!tokens.hasSession()) return;
+    let cancelled = false;
     api
-      .get("/auth/me/")
-      .then(setUser)
-      .catch(() => tokens.clear())
-      .finally(() => setLoading(false));
+      .get("/auth/me/", undefined, { timeout: 20000 })
+      .then((me) => {
+        if (!me || typeof me !== "object" || !me.username) throw new ApiError("Invalid session", 401);
+        if (!cancelled) setUser(me);
+      })
+      .catch((err) => {
+        // Only discard the tokens when the server says they are bad. A cold or
+        // unreachable API must not wipe a valid session; we just show the login page.
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) tokens.clear();
+        if (!cancelled) setUser(null);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, []);
 
   // The API client fires this when a token can no longer be refreshed.
