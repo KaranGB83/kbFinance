@@ -18,10 +18,17 @@ function greeting() {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { data, error, loading } = useApi("/dashboard/");
+  const { data, error, loading, refreshing, reload } = useApi("/dashboard/");
 
-  if (loading) return <Spinner label="Loading your dashboard..." />;
-  if (error) return <div className="alert alert-danger">{error}</div>;
+  if (loading || (refreshing && !data)) return <Spinner label="Loading your dashboard..." />;
+  if (error || !data) {
+    return (
+      <div className="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
+        <span>{error || "Could not load your dashboard."}</span>
+        <button type="button" className="btn btn-sm btn-outline-danger ml-3" onClick={reload}>Retry</button>
+      </div>
+    );
+  }
 
   const {
     wallet_balance, total_portfolio_value, net_worth, holdings_count,
